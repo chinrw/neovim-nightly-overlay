@@ -77,9 +77,21 @@ in
   # Setting XDG_RUNTIME_DIR expliclity to TMPDIR prevents stdpath('run') from
   # falling back to '$TMPDIR/nvim.<user>/<rand>' which (adding cmake 'Xtest_tmpdir_<suite')
   # makes functionaltest fail due to socket path being too long (104 bytes on darwin)
+  # Setting NVIM_LOG_FILE prevents the test runner itself from trying
+  # /homeless-shelter/.local/state/nvim/logs/nvim.log before test/runner.lua
+  # sets it (neovim/neovim#43285), which leaks a fallback warning into child tests.
   preCheck = (oa.preCheck or "") + ''
     export XDG_RUNTIME_DIR="$(mktemp -d)"
+    export NVIM_LOG_FILE="$NIX_BUILD_TOP/nvim.log"
   '';
+
+  # Workaround: neovim removed per-group functionaltest__<group> targets
+  # (neovim/neovim#43292); select the treesitter suite via TEST_FILE instead.
+  checkPhase =
+    lib.replaceStrings
+      [ "make functionaltest__treesitter" ]
+      [ "TEST_FILE=test/functional/treesitter make functionaltest" ]
+      (oa.checkPhase or "");
 
   preConfigure = ''
     ${oa.preConfigure}
