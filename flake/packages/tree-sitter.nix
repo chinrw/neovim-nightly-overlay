@@ -4,7 +4,7 @@
   neovim-dependencies,
 }:
 let
-  cargoHash = "sha256-9RrKrqPILapd9PaoE3oPl3igqcaY1MKxKNKhJ0ALSRU=";
+  cargoHash = "sha256-nF5NlTVBTWdxX6km47SRpTRGdC+BrbU2zv2EsGZUh+g=";
 in
 pkgs.tree-sitter.overrideAttrs (oa: {
   src = neovim-dependencies.treesitter;
@@ -21,10 +21,10 @@ pkgs.tree-sitter.overrideAttrs (oa: {
 
   # clang is needed by the quickjs-sys crate to compile quickjs
   nativeBuildInputs = [
-    pkgs.clang
+    pkgs.buildPackages.clang
   ]
   ++ oa.nativeBuildInputs;
-  env.LIBCLANG_PATH = "${lib.getLib pkgs.libclang}/lib";
+  env.LIBCLANG_PATH = "${lib.getLib pkgs.buildPackages.libclang}/lib";
 
   postPatch = ''
     ${oa.postPatch}
