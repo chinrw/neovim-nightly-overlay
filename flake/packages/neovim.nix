@@ -50,30 +50,6 @@ in
     pkgs.libghostty-vt
   ];
 
-  # Workaround: nixpkgs applies CVE-2026-11487.patch, but the fix is already
-  # part of nightly (neovim/neovim@f83e0dca), so it fails as already applied.
-  # Remove once nixpkgs drops the patch (NixOS/nixpkgs#530655).
-  patches = builtins.filter (patch: !lib.hasInfix "CVE-2026-11487" (toString patch)) (
-    oa.patches or [ ]
-  );
-
-  postPatch =
-    # NOTE: Upstream nixpkgs needed to loosen requirements on stable release of neovim.
-    # Nightly already has support for loosened requirements.
-    lib.replaceStrings
-      [
-        ''
-          substituteInPlace src/nvim/CMakeLists.txt \
-            --replace-fail \
-              'find_package(Wasmtime 36.0.6 EXACT REQUIRED)' \
-              'find_package(Wasmtime REQUIRED)'
-        ''
-      ]
-      [
-        ""
-      ]
-      (oa.postPatch or "");
-
   # Setting XDG_RUNTIME_DIR expliclity to TMPDIR prevents stdpath('run') from
   # falling back to '$TMPDIR/nvim.<user>/<rand>' which (adding cmake 'Xtest_tmpdir_<suite')
   # makes functionaltest fail due to socket path being too long (104 bytes on darwin)
