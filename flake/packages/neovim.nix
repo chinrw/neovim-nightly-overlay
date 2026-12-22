@@ -77,21 +77,36 @@ in
   # Setting XDG_RUNTIME_DIR expliclity to TMPDIR prevents stdpath('run') from
   # falling back to '$TMPDIR/nvim.<user>/<rand>' which (adding cmake 'Xtest_tmpdir_<suite')
   # makes functionaltest fail due to socket path being too long (104 bytes on darwin)
-  # Setting NVIM_LOG_FILE prevents the test runner itself from trying
-  # /homeless-shelter/.local/state/nvim/logs/nvim.log before test/runner.lua
-  # sets it (neovim/neovim#43285), which leaks a fallback warning into child tests.
   preCheck = (oa.preCheck or "") + ''
     export XDG_RUNTIME_DIR="$(mktemp -d)"
-    export NVIM_LOG_FILE="$NIX_BUILD_TOP/nvim.log"
   '';
 
-  # Workaround: neovim removed per-group functionaltest__<group> targets
-  # (neovim/neovim#43292); select the treesitter suite via TEST_FILE instead.
-  checkPhase =
-    lib.replaceStrings
-      [ "make functionaltest__treesitter" ]
-      [ "TEST_FILE=test/functional/treesitter make functionaltest" ]
-      (oa.checkPhase or "");
+  nativeCheckInputs = (oa.nativeCheckInputs or [ ]) ++ [
+    # Some nested nvim instances fall back to $HOME/.local/state/nvim/logs, and on darwin the
+    # "not accessible" warning ends up on screen and breaks highlight tests.
+    # The socket path length is not an issue here, as XDG_RUNTIME_DIR is set explicitly.
+    pkgs.writableTmpDirAsHomeHook
+  ];
+
+  checkPhase = ''
+    runHook preCheck
+  ''
+  # tests listen socket gets created here. not using writableTmpDirAsHomeHook
+  # as this path can be too long for the listen socket creation
+  + ''
+    export XDG_RUNTIME_DIR="$NIX_BUILD_TOP/tests"
+    mkdir -p "$XDG_RUNTIME_DIR"
+  ''
+  # Neovim dropped the per-group `functionaltest__<group>` cmake targets that
+  # nixpkgs' checkPhase relies on (`make functionaltest__treesitter`).
+  # https://github.com/neovim/neovim/pull/43292
+  # Select the treesitter test group through TEST_FILE instead.
+  + ''
+    TEST_FILE=test/functional/treesitter make functionaltest
+  ''
+  + ''
+    runHook postCheck
+  '';
 
   preConfigure = ''
     ${oa.preConfigure}
@@ -108,10 +123,6 @@ in
       --replace-fail '@NVIM_VERSION_PRERELEASE@' '-nightly+${neovim-src.shortRev or "dirty"}'
   '';
 
-  # Workaround: neovim renamed nvim.desktop to org.neovim.nvim.desktop,
-  # but the nixpkgs wrapper still references the old name.
-  # Create a compatibility copy until nixpkgs is updated.
-  # https://github.com/nix-community/neovim-nightly-overlay/issues/1244
   postInstall =
     (oa.postInstall or "")
     # Neovim's WASM tests compare native and WASM lua parsers, so remove
@@ -122,10 +133,5 @@ in
           rm -f $out/lib/nvim/parser/${lib.removeSuffix "_wasm" (lib.removePrefix "treesitter_" name)}.so
         '') wasmParserDeps
       )
-    )
-    + lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
-      if [ ! -e $out/share/applications/nvim.desktop ]; then
-        cp $out/share/applications/org.neovim.nvim.desktop $out/share/applications/nvim.desktop 2>/dev/null || true
-      fi
-    '';
+    );
 })
