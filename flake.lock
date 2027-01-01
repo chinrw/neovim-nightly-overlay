@@ -23,11 +23,11 @@
     "neovim-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1798734898,
-        "narHash": "sha256-fSl2MqdNCcXS5NyxDlz14muBC00QRlSmltPAStwfQmg=",
+        "lastModified": 1798775193,
+        "narHash": "sha256-PPctmVO5qHJQomEiZ/q/PSKAbe22kdBLYg84wEP8/Ck=",
         "owner": "neovim",
         "repo": "neovim",
-        "rev": "da4860e3020a47356a74ae10dc897c954bf3efcb",
+        "rev": "3b6b2a30f4a087aed279db4ad0c74fa7a9656b2f",
         "type": "github"
       },
       "original": {
